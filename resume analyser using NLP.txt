@@ -1,0 +1,121 @@
+import streamlit as st
+import pdfplumber
+import spacy
+import matplotlib.pyplot as plt
+
+# ---------------------------
+# Load NLP Model
+# ---------------------------
+nlp = spacy.load("en_core_web_sm")
+
+# ---------------------------
+# Extract Text from PDF
+# ---------------------------
+def extract_text(file):
+    text = ""
+    with pdfplumber.open(file) as pdf:
+        for page in pdf.pages:
+            text += page.extract_text() or ""
+    return text.lower()
+
+# ---------------------------
+# NLP Skill Extraction
+# ---------------------------
+def extract_skills(text, skills_db):
+    doc = nlp(text)
+    tokens = [token.text for token in doc]
+
+    found_skills = []
+    for skill in skills_db:
+        if skill.lower() in text:
+            found_skills.append(skill)
+
+    return list(set(found_skills))
+
+# ---------------------------
+# JOB ROLE SKILLS DATABASE
+# ---------------------------
+job_roles = {
+    "Data Scientist": ["python", "machine learning", "pandas", "numpy", "sql", "statistics", "deep learning"],
+    "Web Developer": ["html", "css", "javascript", "react", "node", "mongodb"],
+    "AI Engineer": ["python", "tensorflow", "pytorch", "nlp", "computer vision"],
+    "Software Engineer": ["java", "python", "c++", "data structures", "algorithms"]
+}
+
+# ---------------------------
+# PROJECT SUGGESTIONS
+# ---------------------------
+project_suggestions = {
+    "machine learning": "Build a house price prediction model",
+    "deep learning": "Create an image classifier",
+    "nlp": "Develop a chatbot using NLP",
+    "computer vision": "Face detection system using OpenCV",
+    "react": "Portfolio website",
+    "node": "REST API project",
+    "mongodb": "CRUD application",
+    "sql": "Database design project",
+    "data structures": "Solve DSA problems",
+    "algorithms": "Implement sorting algorithms"
+}
+
+# ---------------------------
+# UI
+# ---------------------------
+st.title("📄 Resume Analyzer using NLP")
+
+uploaded_file = st.file_uploader("Upload Resume (PDF)", type=["pdf"])
+
+if uploaded_file:
+    text = extract_text(uploaded_file)
+
+    role = st.selectbox("Select Job Role", list(job_roles.keys()))
+
+    if st.button("Analyze Resume"):
+        required_skills = job_roles[role]
+
+        found_skills = extract_skills(text, required_skills)
+        missing_skills = list(set(required_skills) - set(found_skills))
+
+        # ATS Score
+        score = int((len(found_skills) / len(required_skills)) * 100)
+
+        st.subheader(f"📊 ATS Score: {score}%")
+
+        # ---------------------------
+        # Bar Chart
+        # ---------------------------
+        labels = ["Matched", "Missing"]
+        values = [len(found_skills), len(missing_skills)]
+
+        fig, ax = plt.subplots()
+        ax.bar(labels, values)
+        ax.set_title("Skill Match Analysis")
+        st.pyplot(fig)
+
+        # ---------------------------
+        # Output
+        # ---------------------------
+        st.success(f"✅ Matched Skills: {found_skills}")
+        st.error(f"❌ Missing Skills: {missing_skills}")
+
+        # ---------------------------
+        # Suggestions
+        # ---------------------------
+        st.subheader("📌 Resume Suggestions")
+
+        if score < 60:
+            st.write("• Add missing technical skills")
+            st.write("• Include relevant projects")
+            st.write("• Use ATS-friendly keywords")
+        else:
+            st.write("• Add measurable achievements")
+            st.write("• Improve formatting")
+
+        # ---------------------------
+        # Project Suggestions
+        # ---------------------------
+        st.subheader("🚀 Suggested Projects")
+
+        for skill in missing_skills:
+            if skill in project_suggestions:
+                st.write(f"🔹 {skill}: {project_suggestions[skill]}")
